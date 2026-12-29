@@ -1,0 +1,122 @@
+//////////////////////// The Entrance ///////////
+
+ENTRANCEIMG
+
+ENTRANCEAUDIO
+AUDIOSTOP
+
+XENTRANCE
+You are in The Entrance.
+
+ENTRANCE@ OUTSIDE
+* name
+The Entrance
+* img it
+ENTRANCEIMG
+* x it
+> img it
+ENTRANCEAUDIO
+XENTRANCE
+* s
+GOHALL
+*+!= go into HALL
+GOHALL
+* in
+GOHALL
+
+GOENTRANCE
+> put PLAYER in ENTRANCE
+XHERE
+
+//////////////////////// The Hall ///////////
+
+HALLIMG
+
+HALLAUDIO
+AUDIOSTOP
+
+XHALL
+You are in The Hall.
+
+HALL@ INSIDE
+* name
+The Hall
+* img it
+HALLIMG
+* x it
+> img it
+HALLAUDIO
+XHALL
+* n
+GOENTRANCE
+*+!= go to ENTRANCE
+GOENTRANCE
+* w
+GOSTUDY
+*+!= go to STUDY
+GOSTUDY
+* e
+GOSITTING_ROOM
+*+!= go to SITTING_ROOM
+GOSITTING_ROOM
+
+GOHALL
+> put PLAYER in HALL
+XHERE
+
+//////////////////////// The Sitting Room ///////////
+
+SITTING_ROOMIMG
+
+SITTING_ROOMAUDIO
+AUDIOSTOP
+
+XSITTING_ROOM
+You are in The Sitting Room.
+
+SITTING_ROOM@ INSIDE
+* name
+The Sitting Room
+* img it
+SITTING_ROOMIMG
+* x it
+> img it
+SITTING_ROOMAUDIO
+XSITTING_ROOM
+* w
+GOHALL
+*+!= go to HALL
+GOHALL
+
+GOSITTING_ROOM
+> put PLAYER in SITTING_ROOM
+XHERE
+
+//////////////////////// The Study ///////////
+
+STUDYIMG
+
+STUDYAUDIO
+AUDIOSTOP
+
+XSTUDY
+You are in The Study.
+
+STUDY@ INSIDE
+* name
+The Study
+* img it
+STUDYIMG
+* x it
+> img it
+STUDYAUDIO
+XSTUDY
+* e
+GOHALL
+*+!= go to HALL
+GOHALL
+
+GOSTUDY
+> put PLAYER in STUDY
+XHERE
+
