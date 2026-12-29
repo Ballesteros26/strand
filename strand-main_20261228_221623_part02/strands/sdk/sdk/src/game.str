@@ -1,0 +1,22 @@
+// game file
+
+TITLEMUSIC
+
+GAMECOVER
+[Strand Games](https://strandgames.com)
+TITLEMUSIC
+
+STORY
+The intro.
+
+BEGIN
+\
+The game begins.
+UPDATEMAP
+GOHALL
+MAIN
+
+
+
+
+
