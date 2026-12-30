@@ -1,4 +1,4 @@
-name: Build and Package Strand Windows Games  
+name: Build and Package Strand Windows (Picton + Beanstalk)  
   
 on:  
   workflow_dispatch:  
@@ -20,88 +20,93 @@ jobs:
           update: true  
           install: base-devel mingw-w64-x86_64-toolchain make  
   
-      - name: 嗅探倉庫實際目錄結構  
+      - name: 探測項目根目錄並寫入環境變量  
         run: |  
-          echo "=== GITHUB_WORKSPACE 路徑 ===" > sniff.log  
-          echo $GITHUB_WORKSPACE >> sniff.log  
-          echo "=== 完整目錄樹 ===" >> sniff.log  
-          find $GITHUB_WORKSPACE -maxdepth 8 >> sniff.log  
-          echo "=== click.ogg 搜尋結果 ===" >> sniff.log  
-          find $GITHUB_WORKSPACE -iname "click.ogg" >> sniff.log  
-          echo "=== strands.exe / game.exe 搜尋結果 ===" >> sniff.log  
-          find $GITHUB_WORKSPACE -iname "strands.exe" -o -iname "game.exe" >> sniff.log  
-          echo "=== fonts 目錄搜尋結果 ===" >> sniff.log  
-          find $GITHUB_WORKSPACE -type d -iname "fonts" >> sniff.log  
-          cat sniff.log  
+          echo "GITHUB_WORKSPACE=$GITHUB_WORKSPACE"  
+          find "$GITHUB_WORKSPACE" -maxdepth 2 -type d -name "strand-main*" > /tmp/root_dir.txt  
+          cat /tmp/root_dir.txt  
+          ROOT_DIR=$(head -n 1 /tmp/root_dir.txt)  
+          echo "ROOT_DIR=$ROOT_DIR" >> "$GITHUB_ENV"  
+  
+      - name: 打印完整目錄結構到日誌  
+        run: |  
+          echo "---- ROOT_DIR tree (depth 6) ----"  
+          find "$ROOT_DIR" -maxdepth 6 | sort  
+          echo "---- 搜尋 click.ogg ----"  
+          find "$ROOT_DIR" -iname "click.ogg"  
+          echo "---- 搜尋 civetweb.exe / trizx.exe ----"  
+          find "$ROOT_DIR" -iname "civetweb.exe" -o -iname "trizx.exe"  
+          echo "---- 搜尋 fontlist.txt / fonts 目錄 ----"  
+          find "$ROOT_DIR" -iname "fontlist.txt"  
+          find "$ROOT_DIR" -type d -iname "fonts"  
   
       - name: 編譯 strands 命令行工具  
         run: |  
-          cd $GITHUB_WORKSPACE/strand-main_20261228_221623/strands  
-          make WINDOWS=1  
-          find $GITHUB_WORKSPACE/strand-main_20261228_221623/strands -maxdepth 1 -iname "strands.exe"  
+          cd "$ROOT_DIR/strands" && make WINDOWS=1  
   
       - name: 編譯 game.exe 圖形界面  
         run: |  
-          cd $GITHUB_WORKSPACE/strand-main_20261228_221623/strands/imgui  
-          make WINDOWS=1  
-          find $GITHUB_WORKSPACE/strand-main_20261228_221623/strands/imgui -maxdepth 1 -iname "game.exe"  
+          cd "$ROOT_DIR/strands/imgui" && make WINDOWS=1  
+  
+      - name: 複製編譯產物到 sdk bin  
+        run: |  
+          mkdir -p "$ROOT_DIR/strands/sdk/bin"  
+          cp "$ROOT_DIR/strands/strands.exe" "$ROOT_DIR/strands/sdk/bin/strands.exe"  
+          cp "$ROOT_DIR/strands/imgui/game.exe" "$ROOT_DIR/strands/sdk/bin/game.exe"  
+          echo "---- sdk/bin 目前內容 ----"  
+          find "$ROOT_DIR/strands/sdk/bin" -maxdepth 3  
+  
+      - name: 定位 click.ogg 並寫入環境變量  
+        run: |  
+          CLICK_OGG=$(find "$ROOT_DIR" -iname "click.ogg" | head -n 1)  
+          echo "找到 click.ogg: $CLICK_OGG"  
+          echo "CLICK_OGG=$CLICK_OGG" >> "$GITHUB_ENV"  
   
       - name: 組裝 picton 遊戲的 bin 目錄  
         run: |  
-          STRANDS_ROOT=$GITHUB_WORKSPACE/strand-main_20261228_221623/strands  
-          PICTON=$STRANDS_ROOT/sdk/games/picton  
-          mkdir -p $PICTON/bin  
-          mkdir -p $PICTON/bin/images  
-          mkdir -p $PICTON/bin/audio  
-          mkdir -p $PICTON/bin/fonts  
-          cp $STRANDS_ROOT/sdk/src/init.kl $PICTON/bin/init.kl  
-          cp $STRANDS_ROOT/sdk/bin/web/fontlist.txt $PICTON/bin/fontlist.txt  
-          cp -r $STRANDS_ROOT/sdk/bin/web/fonts/. $PICTON/bin/fonts/  
-          cp $STRANDS_ROOT/sdk/bin/audio/click.ogg $PICTON/bin/audio/click.ogg  
-          cp $STRANDS_ROOT/strands.exe $PICTON/strands_build.exe  
-          cd $PICTON  
-          ./strands_build.exe -bin  
-          mv story.stz bin/story.stz  
-          cp $STRANDS_ROOT/imgui/game.exe bin/game.exe  
-          ./strands_build.exe -j -genmeta -o bin/images -imagepath images -oa bin/audio  
-          mv imagemeta.json bin/imagemeta.json  
-          find $PICTON/bin >> $GITHUB_WORKSPACE/sniff.log  
+          GAME="$ROOT_DIR/strands/sdk/games/picton"  
+          SDK="$ROOT_DIR/strands/sdk"  
+          mkdir -p "$GAME/bin/images"  
+          mkdir -p "$GAME/bin/audio"  
+          mkdir -p "$GAME/bin/fonts"  
+          cp "$SDK/src/init.kl" "$GAME/bin/init.kl"  
+          cp "$SDK/bin/web/fontlist.txt" "$GAME/bin/fontlist.txt"  
+          cp -r "$SDK/bin/web/fonts/." "$GAME/bin/fonts/"  
+          if [ -n "$CLICK_OGG" ]; then cp "$CLICK_OGG" "$GAME/bin/audio/click.ogg"; fi  
+          cd "$GAME" && "$SDK/bin/strands.exe" -bin  
+          mv "$GAME/story.stz" "$GAME/bin/story.stz"  
+          cp "$SDK/bin/game.exe" "$GAME/bin/game.exe"  
+          cd "$GAME" && "$SDK/bin/strands.exe" -j -genmeta -o bin/images -imagepath images -oa bin/audio  
+          mv "$GAME/imagemeta.json" "$GAME/bin/imagemeta.json"  
+          echo "---- picton/bin 最終內容 ----"  
+          find "$GAME/bin" -maxdepth 3  
   
       - name: 組裝 beanstalk 遊戲的 bin 目錄  
         run: |  
-          STRANDS_ROOT=$GITHUB_WORKSPACE/strand-main_20261228_221623/strands  
-          BEANSTALK=$STRANDS_ROOT/sdk/games/beanstalk  
-          mkdir -p $BEANSTALK/bin  
-          mkdir -p $BEANSTALK/bin/images  
-          mkdir -p $BEANSTALK/bin/audio  
-          mkdir -p $BEANSTALK/bin/fonts  
-          cp $BEANSTALK/init.kl $BEANSTALK/bin/init.kl  
-          cp $STRANDS_ROOT/sdk/bin/web/fontlist.txt $BEANSTALK/bin/fontlist.txt  
-          cp -r $STRANDS_ROOT/sdk/bin/web/fonts/. $BEANSTALK/bin/fonts/  
-          cp $STRANDS_ROOT/imgui/audio/click.ogg $BEANSTALK/bin/audio/click.ogg  
-          cp $STRANDS_ROOT/strands.exe $BEANSTALK/strands_build.exe  
-          cd $BEANSTALK  
-          cp beanstalk.str bin/story.stz  
-          cp $STRANDS_ROOT/imgui/game.exe bin/game.exe  
-          ./strands_build.exe -story beanstalk.str -genmeta -o bin/images -imagepath bin/images -oa bin/audio  
-          mv imagemeta.json bin/imagemeta.json  
-          find $BEANSTALK/bin >> $GITHUB_WORKSPACE/sniff.log  
-  
-      - name: 上傳嗅探日誌  
-        if: always()  
-        uses: actions/upload-artifact@v4  
-        with:  
-          name: sniff-log  
-          path: ${{ github.workspace }}/sniff.log  
+          GAME="$ROOT_DIR/strands/sdk/games/beanstalk"  
+          SDK="$ROOT_DIR/strands/sdk"  
+          mkdir -p "$GAME/bin/images"  
+          mkdir -p "$GAME/bin/audio"  
+          mkdir -p "$GAME/bin/fonts"  
+          cp "$GAME/init.kl" "$GAME/bin/init.kl"  
+          cp "$SDK/bin/web/fontlist.txt" "$GAME/bin/fontlist.txt"  
+          cp -r "$SDK/bin/web/fonts/." "$GAME/bin/fonts/"  
+          if [ -n "$CLICK_OGG" ]; then cp "$CLICK_OGG" "$GAME/bin/audio/click.ogg"; fi  
+          cp "$GAME/beanstalk.str" "$GAME/bin/story.stz"  
+          cp "$SDK/bin/game.exe" "$GAME/bin/game.exe"  
+          cd "$GAME" && "$SDK/bin/strands.exe" -story beanstalk.str -genmeta -o bin/images -imagepath bin/images -oa bin/audio  
+          mv "$GAME/imagemeta.json" "$GAME/bin/imagemeta.json"  
+          echo "---- beanstalk/bin 最終內容 ----"  
+          find "$GAME/bin" -maxdepth 3  
   
       - name: 上傳 picton 打包結果  
         uses: actions/upload-artifact@v4  
         with:  
           name: strand-picton-win10  
-          path: strand-main_20261228_221623/strands/sdk/games/picton/bin  
+          path: ${{ env.ROOT_DIR }}/strands/sdk/games/picton/bin  
   
       - name: 上傳 beanstalk 打包結果  
         uses: actions/upload-artifact@v4  
         with:  
           name: strand-beanstalk-win10  
-          path: strand-main_20261228_221623/strands/sdk/games/beanstalk/bin
+          path: ${{ env.ROOT_DIR }}/strands/sdk/games/beanstalk/bin
