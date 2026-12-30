@@ -20,23 +20,43 @@ jobs:
           update: true  
           install: base-devel mingw-w64-x86_64-toolchain make  
   
+      - name: 嗅探倉庫根目錄結構  
+        run: |  
+          echo workspace is %GITHUB_WORKSPACE%  
+          pwd  
+          find . -maxdepth 4 -type d  
+          find . -iname "Makefile"  
+          find . -iname "strands.str"  
+          find . -iname "core.str"  
+        shell: bash  
+  
       - name: 編譯 strands 命令行工具  
         run: |  
-          cd strand-main_20261228_221623/strands  
+          STRANDS_DIR=$(dirname $(find "$GITHUB_WORKSPACE" -maxdepth 6 -type f -name Makefile -path "*/strands/Makefile" | head -n1))  
+          echo "resolved STRANDS_DIR=$STRANDS_DIR"  
+          echo "STRANDS_DIR=$STRANDS_DIR" >> "$GITHUB_ENV"  
+          cd "$STRANDS_DIR"  
           make WINDOWS=1  
+          ls -la  
   
       - name: 編譯 game.exe 圖形界面  
         run: |  
-          cd strand-main_20261228_221623/strands/imgui  
+          cd "$STRANDS_DIR/imgui"  
           make WINDOWS=1  
+          ls -la  
+  
+      - name: 嗅探編譯產物位置  
+        run: |  
+          find "$GITHUB_WORKSPACE" -iname "strands.exe"  
+          find "$GITHUB_WORKSPACE" -iname "game.exe"  
   
       - name: 上傳編譯產物  
         uses: actions/upload-artifact@v4  
         with:  
           name: strand-exes  
           path: |  
-            strand-main_20261228_221623/strands/strands.exe  
-            strand-main_20261228_221623/strands/imgui/game.exe  
+            ${{ env.STRANDS_DIR }}/strands.exe  
+            ${{ env.STRANDS_DIR }}/imgui/game.exe  
   
   package-picton:  
     needs: build-windows-exe  
@@ -60,25 +80,44 @@ jobs:
           name: strand-exes  
           path: exes  
   
+      - name: 嗅探下載產物與目標遊戲目錄  
+        run: |  
+          echo workspace is "$GITHUB_WORKSPACE"  
+          find "$GITHUB_WORKSPACE/exes" -type f  
+          find "$GITHUB_WORKSPACE" -type d -iname "picton"  
+          find "$GITHUB_WORKSPACE" -type d -iname "bin" -path "*sdk*"  
+  
       - name: 組裝 picton 的 dist 目錄  
         run: |  
-          cd strand-main_20261228_221623/strands/sdk/games/picton  
+          EXES_DIR="$GITHUB_WORKSPACE/exes"  
+          PICTON_DIR=$(find "$GITHUB_WORKSPACE" -maxdepth 8 -type d -path "*/sdk/games/picton" | head -n1)  
+          SDK_BIN_DIR=$(dirname "$(dirname "$PICTON_DIR")")/bin  
+          echo "EXES_DIR=$EXES_DIR"  
+          echo "PICTON_DIR=$PICTON_DIR"  
+          echo "SDK_BIN_DIR=$SDK_BIN_DIR"  
+          ls -la "$EXES_DIR"  
+          ls -la "$PICTON_DIR"  
+          ls -la "$SDK_BIN_DIR"  
+  
+          cd "$PICTON_DIR"  
           mkdir -p dist  
           mkdir -p dist/images  
           mkdir -p dist/audio  
           mkdir -p dist/fonts  
           cp init.kl dist/init.kl  
-          cp ../../bin/web/fontlist.txt dist/fontlist.txt  
-          cp -r ../../bin/web/fonts/. dist/fonts/  
-          cp ../../bin/click.ogg dist/audio/click.ogg  
+          cp "$SDK_BIN_DIR/web/fontlist.txt" dist/fontlist.txt  
+          cp -r "$SDK_BIN_DIR/web/fonts/." dist/fonts/  
+          cp "$SDK_BIN_DIR/click.ogg" dist/audio/click.ogg  
           cp -r audio/. dist/audio/  
           cp -r images/. dist/images/  
-          cp ../../../../../exes/strands.exe ./strands_build.exe  
+          cp "$EXES_DIR/strands.exe" ./strands_build.exe  
           ./strands_build.exe -bin  
           mv story.stz dist/story.stz  
-          cp ../../../../../exes/game.exe dist/game.exe  
+          cp "$EXES_DIR/game.exe" dist/game.exe  
           ./strands_build.exe -j -genmeta -o dist/images -imagepath images -oa dist/audio  
           mv imagemeta.json dist/imagemeta.json  
+          echo "dist 目錄最終內容:"  
+          find dist -type f  
   
       - name: 上傳 picton dist  
         uses: actions/upload-artifact@v4  
@@ -108,24 +147,43 @@ jobs:
           name: strand-exes  
           path: exes  
   
+      - name: 嗅探下載產物與目標遊戲目錄  
+        run: |  
+          echo workspace is "$GITHUB_WORKSPACE"  
+          find "$GITHUB_WORKSPACE/exes" -type f  
+          find "$GITHUB_WORKSPACE" -type d -iname "beanstalk"  
+          find "$GITHUB_WORKSPACE" -type d -iname "bin" -path "*sdk*"  
+  
       - name: 組裝 beanstalk 的 dist 目錄  
         run: |  
-          cd strand-main_20261228_221623/strands/sdk/games/beanstalk  
+          EXES_DIR="$GITHUB_WORKSPACE/exes"  
+          BEANSTALK_DIR=$(find "$GITHUB_WORKSPACE" -maxdepth 8 -type d -path "*/sdk/games/beanstalk" | head -n1)  
+          SDK_BIN_DIR=$(dirname "$(dirname "$BEANSTALK_DIR")")/bin  
+          echo "EXES_DIR=$EXES_DIR"  
+          echo "BEANSTALK_DIR=$BEANSTALK_DIR"  
+          echo "SDK_BIN_DIR=$SDK_BIN_DIR"  
+          ls -la "$EXES_DIR"  
+          ls -la "$BEANSTALK_DIR"  
+          ls -la "$SDK_BIN_DIR"  
+  
+          cd "$BEANSTALK_DIR"  
           mkdir -p dist  
           mkdir -p dist/images  
           mkdir -p dist/audio  
           mkdir -p dist/fonts  
           cp init.kl dist/init.kl  
-          cp ../../bin/web/fontlist.txt dist/fontlist.txt  
-          cp -r ../../bin/web/fonts/. dist/fonts/  
-          cp ../../bin/click.ogg dist/audio/click.ogg  
+          cp "$SDK_BIN_DIR/web/fontlist.txt" dist/fontlist.txt  
+          cp -r "$SDK_BIN_DIR/web/fonts/." dist/fonts/  
+          cp "$SDK_BIN_DIR/click.ogg" dist/audio/click.ogg  
           cp -r audio/. dist/audio/  
           cp -r images/. dist/images/  
           cp beanstalk.str dist/story.stz  
-          cp ../../../../../exes/game.exe dist/game.exe  
-          cp ../../../../../exes/strands.exe ./strands_build.exe  
+          cp "$EXES_DIR/game.exe" dist/game.exe  
+          cp "$EXES_DIR/strands.exe" ./strands_build.exe  
           ./strands_build.exe -story beanstalk.str -genmeta -o dist/images -imagepath dist/images -oa dist/audio  
           mv imagemeta.json dist/imagemeta.json  
+          echo "dist 目錄最終內容:"  
+          find dist -type f  
   
       - name: 上傳 beanstalk dist  
         uses: actions/upload-artifact@v4  
