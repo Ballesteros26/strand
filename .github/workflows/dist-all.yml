@@ -20,48 +20,79 @@ jobs:
           update: true  
           install: base-devel mingw-w64-x86_64-toolchain make  
   
+      - name: 嗅探倉庫實際目錄結構  
+        run: |  
+          echo "=== GITHUB_WORKSPACE 路徑 ===" > sniff.log  
+          echo $GITHUB_WORKSPACE >> sniff.log  
+          echo "=== 完整目錄樹 ===" >> sniff.log  
+          find $GITHUB_WORKSPACE -maxdepth 8 >> sniff.log  
+          echo "=== click.ogg 搜尋結果 ===" >> sniff.log  
+          find $GITHUB_WORKSPACE -iname "click.ogg" >> sniff.log  
+          echo "=== strands.exe / game.exe 搜尋結果 ===" >> sniff.log  
+          find $GITHUB_WORKSPACE -iname "strands.exe" -o -iname "game.exe" >> sniff.log  
+          echo "=== fonts 目錄搜尋結果 ===" >> sniff.log  
+          find $GITHUB_WORKSPACE -type d -iname "fonts" >> sniff.log  
+          cat sniff.log  
+  
       - name: 編譯 strands 命令行工具  
         run: |  
-          cd strand-main_20261228_221623/strands  
+          cd $GITHUB_WORKSPACE/strand-main_20261228_221623/strands  
           make WINDOWS=1  
+          find $GITHUB_WORKSPACE/strand-main_20261228_221623/strands -maxdepth 1 -iname "strands.exe"  
   
       - name: 編譯 game.exe 圖形界面  
         run: |  
-          cd strand-main_20261228_221623/strands/imgui  
+          cd $GITHUB_WORKSPACE/strand-main_20261228_221623/strands/imgui  
           make WINDOWS=1  
+          find $GITHUB_WORKSPACE/strand-main_20261228_221623/strands/imgui -maxdepth 1 -iname "game.exe"  
   
       - name: 組裝 picton 遊戲的 bin 目錄  
         run: |  
-          mkdir -p strand-main_20261228_221623/strands/sdk/games/picton/bin  
-          mkdir -p strand-main_20261228_221623/strands/sdk/games/picton/bin/images  
-          mkdir -p strand-main_20261228_221623/strands/sdk/games/picton/bin/audio  
-          mkdir -p strand-main_20261228_221623/strands/sdk/games/picton/bin/fonts  
-          cp strand-main_20261228_221623/strands/sdk/src/init.kl strand-main_20261228_221623/strands/sdk/games/picton/bin/init.kl  
-          cp strand-main_20261228_221623/strands/sdk/bin/web/fontlist.txt strand-main_20261228_221623/strands/sdk/games/picton/bin/fontlist.txt  
-          cp -r strand-main_20261228_221623/strands/sdk/bin/web/fonts/. strand-main_20261228_221623/strands/sdk/games/picton/bin/fonts/  
-          cp strand-main_20261228_221623/strands/sdk/bin/audio/click.ogg strand-main_20261228_221623/strands/sdk/games/picton/bin/audio/click.ogg  
-          cd strand-main_20261228_221623/strands/sdk/games/picton  
-          ../../../strands.exe -bin  
+          STRANDS_ROOT=$GITHUB_WORKSPACE/strand-main_20261228_221623/strands  
+          PICTON=$STRANDS_ROOT/sdk/games/picton  
+          mkdir -p $PICTON/bin  
+          mkdir -p $PICTON/bin/images  
+          mkdir -p $PICTON/bin/audio  
+          mkdir -p $PICTON/bin/fonts  
+          cp $STRANDS_ROOT/sdk/src/init.kl $PICTON/bin/init.kl  
+          cp $STRANDS_ROOT/sdk/bin/web/fontlist.txt $PICTON/bin/fontlist.txt  
+          cp -r $STRANDS_ROOT/sdk/bin/web/fonts/. $PICTON/bin/fonts/  
+          cp $STRANDS_ROOT/sdk/bin/audio/click.ogg $PICTON/bin/audio/click.ogg  
+          cp $STRANDS_ROOT/strands.exe $PICTON/strands_build.exe  
+          cd $PICTON  
+          ./strands_build.exe -bin  
           mv story.stz bin/story.stz  
-          cp ../../../imgui/game.exe bin/game.exe  
-          ../../../strands.exe -j -genmeta -o bin/images -imagepath images -oa bin/audio  
+          cp $STRANDS_ROOT/imgui/game.exe bin/game.exe  
+          ./strands_build.exe -j -genmeta -o bin/images -imagepath images -oa bin/audio  
           mv imagemeta.json bin/imagemeta.json  
+          find $PICTON/bin >> $GITHUB_WORKSPACE/sniff.log  
   
       - name: 組裝 beanstalk 遊戲的 bin 目錄  
         run: |  
-          mkdir -p strand-main_20261228_221623/strands/sdk/games/beanstalk/bin  
-          mkdir -p strand-main_20261228_221623/strands/sdk/games/beanstalk/bin/images  
-          mkdir -p strand-main_20261228_221623/strands/sdk/games/beanstalk/bin/audio  
-          mkdir -p strand-main_20261228_221623/strands/sdk/games/beanstalk/bin/fonts  
-          cp strand-main_20261228_221623/strands/sdk/games/beanstalk/init.kl strand-main_20261228_221623/strands/sdk/games/beanstalk/bin/init.kl  
-          cp strand-main_20261228_221623/strands/sdk/bin/web/fontlist.txt strand-main_20261228_221623/strands/sdk/games/beanstalk/bin/fontlist.txt  
-          cp -r strand-main_20261228_221623/strands/sdk/bin/web/fonts/. strand-main_20261228_221623/strands/sdk/games/beanstalk/bin/fonts/  
-          cp strand-main_20261228_221623/strands/imgui/audio/click.ogg strand-main_20261228_221623/strands/sdk/games/beanstalk/bin/audio/click.ogg  
-          cd strand-main_20261228_221623/strands/sdk/games/beanstalk  
+          STRANDS_ROOT=$GITHUB_WORKSPACE/strand-main_20261228_221623/strands  
+          BEANSTALK=$STRANDS_ROOT/sdk/games/beanstalk  
+          mkdir -p $BEANSTALK/bin  
+          mkdir -p $BEANSTALK/bin/images  
+          mkdir -p $BEANSTALK/bin/audio  
+          mkdir -p $BEANSTALK/bin/fonts  
+          cp $BEANSTALK/init.kl $BEANSTALK/bin/init.kl  
+          cp $STRANDS_ROOT/sdk/bin/web/fontlist.txt $BEANSTALK/bin/fontlist.txt  
+          cp -r $STRANDS_ROOT/sdk/bin/web/fonts/. $BEANSTALK/bin/fonts/  
+          cp $STRANDS_ROOT/imgui/audio/click.ogg $BEANSTALK/bin/audio/click.ogg  
+          cp $STRANDS_ROOT/strands.exe $BEANSTALK/strands_build.exe  
+          cd $BEANSTALK  
           cp beanstalk.str bin/story.stz  
-          cp ../../../../imgui/game.exe bin/game.exe  
-          ../../../strands.exe -story beanstalk.str -genmeta -o bin/images -imagepath bin/images -oa bin/audio  
+          cp $STRANDS_ROOT/imgui/game.exe bin/game.exe  
+          ./strands_build.exe -story beanstalk.str -genmeta -o bin/images -imagepath bin/images -oa bin/audio  
           mv imagemeta.json bin/imagemeta.json  
+          find $BEANSTALK/bin >> $GITHUB_WORKSPACE/sniff.log  
+  
+      - name: 上傳嗅探日誌  
+        if: always()  
+        uses: actions/upload-artifact@v4  
+        with:  
+          name: sniff-log  
+          path: ${{ github.workspace }}/sniff.log  
   
       - name: 上傳 picton 打包結果  
         uses: actions/upload-artifact@v4  
